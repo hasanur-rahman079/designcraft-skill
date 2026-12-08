@@ -1,0 +1,6 @@
+.DS_Store
+*.designcraft
+*.pdf
+*.dcscript
+preview/
+tmp/
