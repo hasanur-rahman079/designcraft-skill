@@ -73,10 +73,16 @@ Useful prefixes among the 570+ commands:
    ```
 
 ### 5. Key DesignCraft CLI Gotchas & Best Practices
-- **UTF-8 byte offsets:** `text.select` uses UTF-8 byte offsets, not character counts (`len(s.encode("utf-8"))`).
-- **Auto page numbers on `A-Parent`:** Insert `\ue000` (Private Use Area U+E000) in a parent text frame.
+- **UTF-8 byte offsets & exact anchor/link ordering:** `text.select` uses UTF-8 byte offsets (`len(s.encode("utf-8"))`), and `anchor.create` inserts a marker that shifts all subsequent byte offsets in that story. Always run in this exact order:
+  1. Apply all `style.paragraph.apply` / `style.character.apply` passes.
+  2. Wire external `hyperlink.create {"url": ...}` / `{"email": ...}` on untouched offsets.
+  3. Insert destination `anchor.create {"name": ...}` in **reverse order** (highest byte offset down).
+  4. Wire internal `hyperlink.create {"anchor": ...}` in earlier prose spans (anchors now exist, and prose offsets before the anchor section are untouched).
+- **Exact text-frame height fitting (never guess multi-line heights):** Avoid rough `len / chars_per_line` height estimates for captions or callout cards. Snap the frame with `object.fit {"ids": [id], "mode": "fitFrameToContent", "axis": "height", "ref": 0}` and read its exact rendered `bounds` (`[x0, y0, x1, y1]`) via `document.inspect` to position divider rules and subsequent frames with zero wasted whitespace.
+- **Native Booktabs tables (`table.convertFromText`):** Capture the created table ID from the conversion step (`"$<idx>.table"` — never hardcode `0`). Apply paragraph styles via `style.cell.create` + `style.cell.apply`, clear outer/vertical strokes via `table.options` (`border: {weight: 0, color: "[None]"}`, `altRows`) and `table.setCell` (`edges: ["left","right","innerVertical"]`, weight `0`), and apply subtle `innerHorizontal` hairlines plus distinct header/bottom rules.
+- **Auto page numbers & custom starting numbers:** Insert `\ue000` (Private Use Area U+E000) in a parent text frame; set a custom starting page number with `layout.section {"page": 1, "startNumber": 255}`.
+- **CLI rendering flags:** Export PNG previews via `designcraft-cli run --in doc.designcraft --scale 1.5 --all-pages ./preview` or single pages with **0-based** `--page N --export page.png` (there is no `render` subcommand).
 - **Widow/orphan protection:** Use `keepWithNext: 2`, `keepLinesTogether: true`, `keepFirst: 2`, `keepLast: 2`, and `keepAllLines: true` (for references/entries that must not split across pages).
 - **Inline anchored icons (e.g. ORCID badges):** Glue with narrow no-break space `\u202f` and insert via `anchored.insert` (`position: "inline"`) from **right-to-left** (highest byte offset down) so earlier offsets never shift.
-- **Strict PDF/X-4 compliance:** Define all swatches in CMYK (`{c, m, y, k}`), rasterize RGB SVGs at 5× scale, and embed the macOS sRGB ICC profile (`sips -m "/System/Library/ColorSync/Profiles/sRGB Profile.icc"`) into every RGB PNG/JPEG.
-- **Interactive PDF links:** Place named destinations with `anchor.create {"name": "..."}` and link citations/figures via `hyperlink.create {"anchor": "..."}` (or `url` / `email`).
+- **Strict PDF/X-4 assets (SVGs & off-white JPEGs):** Define all swatches in CMYK (`{c, m, y, k}`). Never place raw `.svg` files into PDF/X-4 documents (they emit unprofiled RGB vector fills) — rasterize SVGs at `3×–5×` via `designcraft-cli run --scale 4.0 --export badge.png` and embed the macOS sRGB ICC profile (`sips -m "/System/Library/ColorSync/Profiles/sRGB Profile.icc"`). For JPEG logos on white paper, whiten near-white neutral pixels (`r,g,b >= 238`, channel delta `<= 10` → `#FFFFFF`) before ICC-tagging so zero faint box edges print.
 - **Academic journal publishing:** For Word (`.docx`) manuscripts and journal brand profiles, pair this with [academic-typesetter](https://github.com/hasanur-rahman079/academic-typesetter).
